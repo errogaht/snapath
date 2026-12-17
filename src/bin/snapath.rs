@@ -109,7 +109,7 @@ fn clipboard(text: &str) -> Result<()> {
     ensure!(p.wait()?.success());
     Ok(())
 }
-/// Only publish a whole batch. A dropped connection removes its staging tree.
+/// Stage until the sender finishes. A dropped connection removes its staging tree.
 #[derive(Default)]
 struct Batch {
     dir: PathBuf,
@@ -127,6 +127,50 @@ impl Drop for Batch {
     }
 }
 impl Batch {
+    /// Link completed files into the shared inbox without replacing earlier
+    /// uploads. Keep staging links until all names are reserved so an error
+    /// can roll back this batch without touching pre-existing files.
+    fn publish(&mut self, root: &std::path::Path) -> Result<String> {
+        let mut published = Vec::new();
+        for name in &self.files {
+            let source = self.dir.join(name);
+            let mut dest = root.join(name);
+            loop {
+                match fs::hard_link(&source, &dest) {
+                    Ok(()) => {
+                        published.push(dest);
+                        break;
+                    }
+                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                        dest = root.join(format!("{}-{name}", &key()[..12]));
+                    }
+                    Err(e) => {
+                        for path in published {
+                            let _ = fs::remove_file(path);
+                        }
+                        return Err(e.into());
+                    }
+                }
+            }
+        }
+        self.done = true;
+        if fs::remove_dir_all(&self.dir).is_ok() {
+            self.dir.clear();
+        }
+        Ok(published
+            .iter()
+            .map(|path| {
+                let p = path.to_string_lossy().to_string();
+                if p.chars().all(|c| c.is_alphanumeric() || "/._-".contains(c)) {
+                    p
+                } else {
+                    format!("'{}'", p.replace('\'', "'\"'\"'"))
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" "))
+    }
+
     fn receive(
         &mut self,
         root: &std::path::Path,
@@ -149,23 +193,7 @@ impl Batch {
         let v: Value = serde_json::from_slice(&m.data)?;
         if v["end"] == true {
             ensure!(!self.files.is_empty());
-            let dest = root.join(&key()[..12]);
-            fs::rename(&self.dir, &dest)?;
-            self.dir.clear();
-            self.done = true;
-            let paths = self
-                .files
-                .iter()
-                .map(|s| {
-                    let p = dest.join(s).to_string_lossy().to_string();
-                    if p.chars().all(|c| c.is_alphanumeric() || "/._-".contains(c)) {
-                        p
-                    } else {
-                        format!("'{}'", p.replace('\'', "'\"'\"'"))
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join(" ");
+            let paths = self.publish(root)?;
             return Ok(Some(if clipboard(&paths).is_ok() {
                 "ok"
             } else {
@@ -370,6 +398,36 @@ mod tests {
         assert_eq!(safe("../dir/IMG 1;\n$.jpg"), "IMG_1___.jpg");
         assert_eq!(safe("фото.png"), "фото.png");
     }
+    // A repeat camera name must preserve the older photo and copy only
+    // newly published paths in selection order, directly under the inbox.
+    #[test]
+    fn flat_inbox() -> Result<()> {
+        let root = env::temp_dir().join(key());
+        let dir = root.join(".part-test");
+        fs::create_dir_all(&dir)?;
+        fs::write(root.join("001-image.jpg"), "old")?;
+        fs::write(dir.join("001-image.jpg"), "first")?;
+        fs::write(dir.join("002-image.jpg"), "second")?;
+        let mut batch = Batch {
+            dir,
+            files: vec!["001-image.jpg".into(), "002-image.jpg".into()],
+            current: None,
+            left: 0,
+            total: 0,
+            done: false,
+        };
+        let paths = batch.publish(&root)?;
+        let paths: Vec<_> = paths.split(' ').map(std::path::Path::new).collect();
+        assert_eq!(paths.len(), 2);
+        assert!(paths.iter().all(|p| p.parent() == Some(root.as_path())));
+        assert_eq!(fs::read_to_string(paths[0])?, "first");
+        assert_eq!(fs::read_to_string(paths[1])?, "second");
+        assert_eq!(fs::read_to_string(root.join("001-image.jpg"))?, "old");
+        assert_eq!(fs::read_dir(&root)?.count(), 3);
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
+
     // A disconnect following an incomplete file must leave no visible batch.
     #[test]
     fn interrupted() -> Result<()> {

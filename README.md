@@ -1,7 +1,7 @@
 # Snapath
 
 Send photos and files from a mobile web app to a Linux Wayland desktop.
-The receiver saves one directory per batch and copies absolute paths to the clipboard in selection order.
+The receiver saves all files directly in the destination directory (adding a random prefix on name conflicts) and copies absolute paths to the clipboard in selection order.
 
 ## How it works
 
