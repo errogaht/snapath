@@ -45,6 +45,6 @@ systemctl --user enable --now snapath
 ~/.local/bin/snapath pair
 ```
 
-Scan the terminal QR with the phone camera. In Safari, use Share → Add to Home Screen. If storage is separate, tap the saved-key button in Safari to copy the key and paste it into the installed app's pairing dialog. Keep the app open during a transfer. Repeat Camera to append photos. The selection stays in memory only. Use your terminal's paste shortcut after confirmation.
+Open your site in Safari and use Share → Add to Home Screen. Launch the installed app, tap Привязать, allow camera access and scan the terminal QR. Frames are decoded locally using jsQR 1.4.0 (vendored under web/vendor with its license). Only pairing codes for this origin are accepted. Manual key entry is available if camera access is blocked. Keep the app open during a transfer. Repeat Camera to append photos. The selection stays in memory only. Use your terminal's paste shortcut after confirmation.
 
 Restart the user service after setup changes. The clipboard requires an active Wayland session. The service processes one transfer at a time, up to 100 files and 2 GiB per batch, with a 30-minute session limit. Filenames are sanitized, numbered and truncated to 55 characters. Interrupted batches are removed on normal disconnect. After a crash, inspect hidden .part-* directories before deleting anything. Files are stored as supplied by the browser without conversion.

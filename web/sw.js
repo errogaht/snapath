@@ -2,6 +2,7 @@
 const shell = [
   "/",
   "/app.js",
+  "/vendor/jsQR.js",
   "/style.css",
   "/icon.png",
   "/small.png",

@@ -207,5 +207,37 @@ dialog::backdrop {
 [hidden] {
   display: none !important;
 }
-body > svg { position: absolute; }
-#copy { margin-bottom: 16px; }
+body > svg {
+  position: absolute;
+}
+#copy {
+  margin-bottom: 16px;
+}
+dialog h2 {
+  margin: 0 0 16px;
+  font-size: 21px;
+}
+#scanner video {
+  display: block;
+  margin: 0 auto 14px;
+  width: min(100%, 40dvh);
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #10141c;
+  border: 2px solid var(--mint);
+  border-radius: 18px;
+}
+#scanner video[hidden] {
+  display: none;
+}
+#scanner p {
+  margin-bottom: 12px;
+}
+#hint {
+  color: var(--mint);
+}
+#switch,
+#cancel {
+  height: 46px;
+  font-size: 16px;
+}

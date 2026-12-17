@@ -22,11 +22,111 @@ function readKey() {
 }
 readKey();
 window.onhashchange = readKey;
-// Installed iOS apps may have storage separate from the Safari QR landing page.
-$("#pair").onclick = () => {
+// Keep camera frames inside the standalone app. A generation counter also
+// covers permission prompts that finish after dismissal or another attempt.
+const preview = $("video");
+let generation = 0,
+  timer;
+function stopCamera() {
+  generation++;
+  clearTimeout(timer);
+  preview.srcObject?.getTracks().forEach((track) => track.stop());
+  preview.srcObject = null;
+}
+function setMode(scan) {
+  stopCamera();
+  $("#scanner").hidden = !scan;
+  $("#manual").hidden = scan;
+  $("#token").disabled = scan;
+  $("#switch").textContent = scan
+    ? "Ввести ключ вручную"
+    : "Сканировать QR-код";
+  if (scan) startCamera(generation);
+  else $("#token").focus();
+}
+async function startCamera(id) {
+  const hint = $("#hint");
+  hint.textContent = "Открываю камеру…";
+  preview.hidden = false;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" } },
+    });
+    if (generation !== id || !dialog.open) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    preview.srcObject = stream;
+    await preview.play();
+    if (generation !== id) return;
+    hint.textContent = "";
+    const frame = document.createElement("canvas");
+    const ctx = frame.getContext("2d", { willReadFrequently: true });
+    // Sample a centered square matching the visible viewfinder. Never open
+    // a scanned URL or accept a credential from a different installation.
+    function scanFrame() {
+      if (generation !== id || !dialog.open) return;
+      const w = preview.videoWidth,
+        h = preview.videoHeight;
+      const side = Math.min(w, h);
+      if (side && preview.readyState >= 2) {
+        const size = Math.min(side, 720);
+        if (frame.width !== size || frame.height !== size)
+          frame.width = frame.height = size;
+        ctx.drawImage(
+          preview,
+          (w - side) / 2,
+          (h - side) / 2,
+          side,
+          side,
+          0,
+          0,
+          size,
+          size,
+        );
+        const code = jsQR(ctx.getImageData(0, 0, size, size).data, size, size);
+        if (code) {
+          const prefix = location.origin + "/#";
+          const key = code.data.slice(prefix.length);
+          if (code.data.startsWith(prefix) && valid(key)) {
+            stopCamera();
+            pair(key);
+            dialog.close();
+            return;
+          }
+          hint.textContent = "Нужен QR-код Snapath с этого сервера.";
+        }
+      }
+      timer = setTimeout(scanFrame, 160);
+    }
+    scanFrame();
+  } catch (error) {
+    if (generation !== id) return;
+    stopCamera();
+    preview.hidden = true;
+    hint.textContent =
+      error.name === "NotAllowedError"
+        ? "Разрешите доступ к камере в настройках или введите ключ вручную."
+        : "Камера недоступна. Введите ключ вручную.";
+  }
+}
+function openPairing() {
   $("#copy").hidden = !valid(localStorage.phone);
   dialog.showModal();
+  setMode(!valid(localStorage.phone));
+}
+$("#pair").onclick = openPairing;
+$("#switch").onclick = () => setMode($("#scanner").hidden);
+dialog.onclose = () => {
+  stopCamera();
+  $("form").reset();
 };
+document.addEventListener("visibilitychange", () => {
+  if (!dialog.open || $("#scanner").hidden) return;
+  if (document.hidden) stopCamera();
+  else setMode(true);
+});
 $("#copy").onclick = async () => {
   try {
     await navigator.clipboard.writeText(localStorage.phone);
@@ -40,6 +140,7 @@ $("#copy").onclick = async () => {
 $("#cancel").onclick = () => dialog.close();
 $("form").onsubmit = (e) => {
   e.preventDefault();
+  if ($("#token").disabled) return;
   pair($("#token").value);
   e.target.reset();
   dialog.close();
@@ -162,7 +263,7 @@ async function transfer(total) {
   }
 }
 $("#send").onclick = async () => {
-  if (!localStorage.phone) return dialog.showModal();
+  if (!valid(localStorage.phone)) return openPairing();
   const total = files.reduce((sum, f) => sum + f.size, 0);
   if (files.length > 100 || total > 2147483648) {
     statusLine.textContent = "Максимум 100 файлов и 2 ГиБ за раз";
