@@ -1,0 +1,13 @@
+[Unit]
+Description=Snapath LAN receiver
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/snapath listen
+Restart=always
+RestartSec=4
+UMask=0077
+
+[Install]
+WantedBy=graphical-session.target

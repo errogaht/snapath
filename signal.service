@@ -1,0 +1,16 @@
+[Unit]
+Description=Snapath WebRTC signalling
+After=network.target
+
+[Service]
+DynamicUser=true
+EnvironmentFile=/opt/snapath/server.env
+ExecStart=/opt/snapath/signal
+Restart=on-failure
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

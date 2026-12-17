@@ -1,0 +1,13 @@
+{
+  "name": "Snapath",
+  "short_name": "Snapath",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#10141c",
+  "background_color": "#10141c",
+  "icons": [
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/small.png", "sizes": "192x192", "type": "image/png" }
+  ]
+}

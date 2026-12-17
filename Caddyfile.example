@@ -1,0 +1,15 @@
+{$SITE} {
+    root * /opt/snapath/web
+    header {
+        Referrer-Policy no-referrer
+        X-Content-Type-Options nosniff
+        Content-Security-Policy "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+    }
+    @signal path /offer /poll /answer
+    handle @signal {
+        reverse_proxy 127.0.0.1:{$PORT}
+    }
+    handle {
+        file_server
+    }
+}

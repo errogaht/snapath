@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#10141c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/app.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="icon" href="/icon.png" />
+    <title>Snapath</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="camera" viewBox="0 0 24 24">
+          <path
+            d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"
+          />
+          <circle cx="12" cy="13" r="4" />
+        </symbol>
+        <symbol id="photo" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="18" rx="4" />
+          <circle cx="9" cy="9" r="2" />
+          <path d="m4 19 5-5 3 3 5-6 4 5" />
+        </symbol>
+        <symbol id="file" viewBox="0 0 24 24">
+          <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z" />
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 24 24">
+          <path d="M12 21V3m-7 7 7-7 7 7" />
+        </symbol>
+      </defs>
+    </svg>
+    <main>
+      <header>
+        <img width="36" height="36" src="/icon.png" alt="" />Snapath<button
+          id="pair"
+        >
+          Привязать
+        </button>
+      </header>
+      <h1>На ноутбук</h1>
+      <p>Подключите оба устройства к одной сети Wi-Fi.</p>
+      <fieldset id="sources">
+        <label
+          ><svg><use href="#camera" /></svg>Камера<input
+            type="file"
+            accept="image/*"
+            capture="environment"
+        /></label>
+        <label
+          ><svg><use href="#photo" /></svg>Галерея<input
+            type="file"
+            accept="image/*"
+            multiple
+        /></label>
+        <label
+          ><svg><use href="#file" /></svg>Файлы<input type="file" multiple
+        /></label>
+      </fieldset>
+      <section>
+        <strong id="count">К отправке</strong
+        ><button hidden id="clear">Очистить</button>
+      </section>
+      <div id="items"></div>
+      <footer>
+        <div role="status" id="status"></div>
+        <progress hidden></progress
+        ><button id="send" disabled>
+          <svg><use href="#arrow" /></svg>Отправить
+        </button>
+      </footer>
+    </main>
+    <dialog>
+      <form>
+        <h2>Привязка ноутбука</h2>
+        <button type="button" id="copy" hidden>Скопировать ключ</button>
+        <p>
+          На ноутбуке выполните <code>snapath pair</code>. Введите ключ или
+          откройте QR-код камерой iPhone в Safari.
+        </p>
+        <input
+          id="token"
+          type="password"
+          placeholder="Ключ ноутбука"
+          required
+          pattern="[0-9a-f]{32}"
+          autocomplete="off"
+        /><button>Сохранить</button
+        ><button type="button" id="cancel">Закрыть</button>
+      </form>
+    </dialog>
+  </body>
+</html>
