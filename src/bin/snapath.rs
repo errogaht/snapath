@@ -332,7 +332,8 @@ async fn handle(http: &reqwest::Client, c: &Config, job: Value) -> Result<()> {
     pc.close().await?;
     result
 }
-#[tokio::main]
+// One active transfer needs no per-core pool on a many-core laptop.
+#[tokio::main(worker_threads = 2)]
 async fn main() -> Result<()> {
     let path = PathBuf::from(env::var("HOME")?).join(".config/snapath/config.json");
     let cfg = if path.exists() {
