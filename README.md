@@ -1,17 +1,89 @@
-# Snapath
+![Snapath — снимок с телефона, путь в буфере ноутбука. Пример вставки двух путей в терминал](docs/images/cover.png)
 
-Send photos and files from a mobile web app to a Linux Wayland desktop.
-The receiver saves all files directly in the destination directory (adding a random prefix on name conflicts) and copies absolute paths to the clipboard in selection order.
+<p align="center">
+  <strong>Rust</strong>　·　iPhone PWA　·　Linux / Wayland　·　WebRTC　·　<a href="LICENSE">MIT</a>
+</p>
 
-## How it works
+<p align="center">
+  <a href="#demo">Как это работает</a>　 · 　<a href="#memory">Сколько весит</a>　 · 　<a href="#install"><strong>Установить Snapath ↓</strong></a>
+</p>
 
-The desktop long-polls a self-hosted Rust signalling service over HTTPS. On each send it discovers private IPv4 addresses for Wi-Fi and Ethernet and answers the browser's WebRTC offer. The phone establishes a direct encrypted data channel. There is no STUN, TURN or file relay. Both peers need access to signalling and a working local UDP route. Client isolation or restrictive firewalls can block transfers.
+Работаешь в Codex и хочешь показать ему показания прибора, разводку на плате или набросок на бумаге? Сфотографируй объект в Snapath, нажми **«Отправить»** и вставь путь в терминал. Мессенджер, ручное скачивание и поиск файла в «Загрузках» можно пропустить.
 
-One installation supports one receiver and one shared phone key. Trust the server operator and anyone who has the key. They can initiate uploads and replace clipboard contents. Review pasted text before executing commands. The server sees addresses, SDP and authentication headers. Never log credentials, publish the QR code or commit runtime configuration.
+<a id="demo"></a>
 
-## Build and configure
+## От камеры до терминала
 
-Use a current stable Rust compiler and install wl-clipboard on the desktop. Build on a compatible Linux target for each machine.
+![Три экрана Snapath — выбор камеры, очередь из двух фотографий и подтверждение копирования путей](docs/images/workflow.png)
+
+| 01 · Сними | 02 · Отправь | 03 · Вставь |
+| --- | --- | --- |
+| Нажимай «Камера» для каждого кадра или выбери сразу несколько фото из галереи. Через «Файлы» можно добавить и документы. | Проверь список и нажми «Отправить». Оставь приложение открытым до подтверждения. | Когда появится «Пути в буфере обмена», нажми привычное сочетание клавиш для вставки в терминале. |
+
+**Одна отправка — одна строка.** Если выбраны два снимка, в буфере будут два абсолютных пути через пробел, в порядке выбора. Например, для папки `/data/Snapath` получится
+
+```text
+/data/Snapath/001-input.jpg /data/Snapath/002-output.jpg
+```
+
+Все файлы попадают прямо в выбранную папку. Если имя занято, приёмник добавляет уникальный префикс. Прежний файл остаётся на месте.
+
+<a id="memory"></a>
+
+## Сколько памяти нужно
+
+Оба фоновых процесса написаны на Rust. На телефоне работает PWA, которую можно добавить на экран «Домой».
+
+| Компонент | Оперативная память в простое · RSS | Файл на диске |
+| :--- | ---: | ---: |
+| Ноутбук · `snapath` | **23,6 МиБ** | 33,5 МиБ |
+| Сервер · `signal` | **5,8 МиБ** | 6,2 МиБ |
+
+<details>
+<summary>Условия замера и команды для проверки</summary>
+
+Снимок двух работающих процессов на Linux x86-64 от 17 декабря 2026 года. Приёмник ожидал отправки, соединение с сервером сигнализации было активно. Значения RSS из `/proc/PID/smaps_rollup` составили 24 180 и 5 972 КиБ соответственно. RSS включает общие страницы памяти. Браузер, Caddy и другие процессы в таблицу не входят.
+
+Размеры указаны для установленных бинарников из профиля Cargo `dev` с отключёнными отладочными символами. Сборка `release` может отличаться. Во время передачи потребление памяти меняется. Это разовый замер, а не предел.
+
+```sh
+# На ноутбуке
+pid=$(systemctl --user show snapath -p MainPID --value)
+grep '^Rss:' /proc/"$pid"/smaps_rollup
+stat -c '%s bytes' ~/.local/bin/snapath
+
+# На сервере
+pid=$(systemctl show snapath-signal -p MainPID --value)
+sudo grep '^Rss:' /proc/"$pid"/smaps_rollup
+stat -c '%s bytes' /opt/snapath/signal
+```
+
+</details>
+
+## Где проходят файлы
+
+```mermaid
+flowchart LR
+    P["Телефон · PWA"] -. HTTPS .-> S["Свой сервер · Rust"]
+    L["Ноутбук · Rust"] -. HTTPS .-> S
+    P ==>|"Файлы · WebRTC по локальной сети"| L
+    L --> D["Папка с файлами"]
+    L --> C["Пути в буфере"]
+```
+
+**На сервере** размещены веб-приложение и сервис согласования соединения. При каждой отправке ноутбук заново определяет локальные IPv4-адреса Wi-Fi и Ethernet. При смене сети вручную указывать IP не нужно.
+
+**Между устройствами** файлы идут по зашифрованному каналу WebRTC. Сервер получает параметры соединения и данные авторизации. Содержимое файлов через него не проходит. Если роутер изолирует клиентов или блокирует локальный UDP, передача остановится. Запасного маршрута через облако нет.
+
+<a id="install"></a>
+
+## Установить Snapath
+
+Понадобятся Linux с Wayland и `wl-clipboard`, актуальный Rust, свой HTTPS-домен и сервер с Caddy. Телефону и ноутбуку нужен доступ к серверу и друг к другу по локальной сети. Одна установка обслуживает один ноутбук и общий ключ для телефона.
+
+### 1. Собери и настрой приёмник
+
+В корне репозитория выполни команды ниже. Если сервер использует другую архитектуру, собери для него `signal` отдельно.
 
 ```sh
 cargo test --locked
@@ -20,23 +92,36 @@ install -Dm755 target/release/snapath ~/.local/bin/snapath
 ~/.local/bin/snapath setup
 ```
 
-Enter your own HTTPS origin without a path, absolute destination and network interface. Auto selects names beginning with wl, en or eth. Configuration lives in ~/.config/snapath/config.json. Running setup again preserves keys.
+Введи HTTPS-адрес своего сайта без пути, абсолютный путь к папке и сетевой интерфейс. Режим `auto` выбирает интерфейсы с префиксами `wl`, `en` и `eth`. Настройки хранятся в `~/.config/snapath/config.json`. Повторный запуск мастера сохраняет ключи.
 
-## Server
+### 2. Подними сервер
 
-1. On the desktop, run the following in a private directory outside the checkout. Choose a free loopback port.
+В приватном каталоге **вне репозитория** на ноутбуке создай файл настроек. Выбери свободный порт.
 
-   ```sh
-   umask 077
-   { echo PORT=18736; ~/.local/bin/snapath server-env; } > server.env
-   ```
+```sh
+umask 077
+{ echo PORT=18736; ~/.local/bin/snapath server-env; } > server.env
+```
 
-2. Transfer server.env securely to /opt/snapath/server.env on your server, owned by root with mode 0600. Install target/release/signal as /opt/snapath/signal (0755). Copy web to /opt/snapath/web. Keep credentials outside the web root.
-3. Install signal.service under /etc/systemd/system as snapath-signal.service. Run systemctl daemon-reload and systemctl enable --now snapath-signal.
-4. Point your DNS record at the server. Include Caddyfile.example in Caddy, replacing the SITE and PORT placeholders with your hostname and loopback port. Validate the configuration and reload Caddy. Use a dedicated origin.
-5. For key rotation, stop the receiver, move the config to protected storage, repeat setup, replace server.env, restart both services and pair again.
+Передай файл по защищённому соединению и размести компоненты на сервере.
 
-## Desktop and phone
+| Что перенести | Куда | Доступ |
+| --- | --- | --- |
+| `server.env` | `/opt/snapath/server.env` | Только root, `0600` |
+| `target/release/signal` | `/opt/snapath/signal` | `0755` |
+| [web/](web/) | `/opt/snapath/web/` | Чтение для Caddy |
+| [signal.service](signal.service) | `/etc/systemd/system/snapath-signal.service` | `0644` |
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now snapath-signal
+```
+
+Направь отдельный домен на сервер. В [примере Caddy](Caddyfile.example) замени `{$SITE}` на имя хоста, а `{$PORT}` на выбранный порт. Подключи конфигурацию, проверь её и перезагрузи Caddy. Убедись, что сайт открывается по HTTPS.
+
+### 3. Включи автозапуск и привяжи телефон
+
+На ноутбуке из корня репозитория выполни
 
 ```sh
 install -Dm644 snapath.service ~/.config/systemd/user/snapath.service
@@ -45,6 +130,23 @@ systemctl --user enable --now snapath
 ~/.local/bin/snapath pair
 ```
 
-Open your site in Safari and use Share → Add to Home Screen. Launch the installed app, tap Привязать, allow camera access and scan the terminal QR. Frames are decoded locally using jsQR 1.4.0 (vendored under web/vendor with its license). Only pairing codes for this origin are accepted. Manual key entry is available if camera access is blocked. Keep the app open during a transfer. Repeat Camera to append photos. The selection stays in memory only. Use your terminal's paste shortcut after confirmation.
+Открой сайт в Safari → **Поделиться → На экран «Домой»**. Запусти Snapath с иконки, нажми **«Привязать»**, разреши доступ к камере и отсканируй QR-код из терминала прямо в приложении. Если камера недоступна, можно ввести ключ вручную.
 
-Restart the user service after setup changes. The clipboard requires an active Wayland session. The service processes one transfer at a time, up to 100 files and 2 GiB per batch, with a 30-minute session limit. Filenames are sanitized, numbered and truncated to 55 characters. Interrupted batches are removed on normal disconnect. After a crash, inspect hidden .part-* directories before deleting anything. Files are stored as supplied by the browser without conversion.
+> [!IMPORTANT]
+> Любой, у кого есть ключ, может отправить файлы и изменить содержимое буфера. Доверяй только своему серверу. Не публикуй QR-код, конфигурацию или заголовки авторизации. Перед выполнением команды проверь вставленный текст.
+
+<details>
+<summary>Лимиты, смена настроек и восстановление</summary>
+
+- До 100 файлов и 2 ГиБ суммарно за отправку. Одна передача одновременно, до 30 минут. Очередь на телефоне хранится в памяти.
+- Приёмник сохраняет байты, полученные от браузера, без перекодирования. Он заменяет специальные символы, ограничивает исходное имя 55 символами и добавляет порядковый номер.
+- При обрыве связи временные файлы удаляются. После аварийного завершения проверь скрытые каталоги `.part-*` перед удалением.
+- Для буфера обмена нужен активный сеанс Wayland. Если копирование не удалось, уже сохранённые файлы останутся в папке.
+- После изменения настроек через `snapath setup` выполни `systemctl --user restart snapath`.
+- Для смены ключей останови приёмник, перенеси конфигурацию в защищённое место, повтори настройку, замени `server.env`, перезапусти оба сервиса и заново привяжи телефон.
+
+</details>
+
+---
+
+[Лицензия MIT](LICENSE) · QR-коды распознаются локально с помощью [jsQR 1.4.0](web/vendor/jsQR.LICENSE).
